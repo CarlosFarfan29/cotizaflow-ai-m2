@@ -1,0 +1,13 @@
+[project]
+name = "cotizaflow-ai-m2"
+version = "0.1.0"
+description = "Laboratorio de arquitectura AI-First para cotizaciones comerciales"
+requires-python = ">=3.11,<4"
+dependencies = []
+
+[tool.poetry]
+package-mode = false
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.3"
+ruff = "^0.11"
