@@ -32,7 +32,7 @@ FastAPI alojará los módulos de catálogo, solicitudes y cotizaciones en un mon
 
 Laboratorio local con datos sintéticos de una empresa ficticia, independiente del entregable del Módulo 1. El alcance excluye autenticación multiempresa de producción, flujos de aprobación, tributación, emisión de PDF e integraciones externas. El importe mostrado será el subtotal comercial.
 
-## Modelo preliminar (a validar en S2)
+## Modelo de datos SQLite (S2)
 ```mermaid
 erDiagram
   TENANTS ||--o{ COMMERCIAL_REQUESTS : agrupa
@@ -41,6 +41,44 @@ erDiagram
   COMMERCIAL_REQUESTS ||--o{ QUOTATIONS : origina
   QUOTATIONS ||--|{ QUOTATION_LINES : contiene
   PRODUCTS ||--o{ QUOTATION_LINES : referencia
+
+  TENANTS {
+    INTEGER id PK
+    TEXT slug UK
+    TEXT nombre
+  }
+  COMMERCIAL_REQUESTS {
+    INTEGER id PK
+    INTEGER tenant_id FK
+    TEXT descripcion
+    TEXT creada_en
+  }
+  PRODUCTS {
+    INTEGER id PK
+    INTEGER tenant_id FK
+    TEXT sku
+    TEXT nombre
+    INTEGER precio_unitario_centavos
+    INTEGER activo
+  }
+  QUOTATIONS {
+    INTEGER id PK
+    INTEGER tenant_id FK
+    INTEGER solicitud_id FK
+    TEXT estado
+    TEXT creada_en
+  }
+  QUOTATION_LINES {
+    INTEGER tenant_id PK, FK
+    INTEGER cotizacion_id PK, FK
+    INTEGER producto_id PK, FK
+    INTEGER cantidad
+    INTEGER precio_unitario_centavos
+  }
 ```
 
 Una solicitud puede originar cero o más borradores de cotización. La solicitud, sus cotizaciones y los productos de sus líneas deben pertenecer a la misma empresa. Los importes se almacenan en centavos enteros y cada línea conserva el precio unitario del catálogo aplicado al crear el borrador.
+
+Las cinco tablas son `STRICT`. La cotización referencia la solicitud por `(tenant_id, solicitud_id)`. Cada línea referencia la cotización por `(tenant_id, cotizacion_id)` y el producto por `(tenant_id, producto_id)`. La clave primaria de la línea reúne los tres campos e impide repetir un producto en el mismo borrador. Los índices de referencia cubren las cotizaciones por solicitud y las líneas por producto. El SKU es único por empresa.
+
+Las cotizaciones solo admiten el estado `borrador` y cada línea acepta de 1 a 10 000 unidades. La cardinalidad mínima de una línea, el máximo de 100 líneas, los 4 000 caracteres por solicitud y el rechazo de productos inactivos se aplicarán en la API. La moneda de presentación será PEN.

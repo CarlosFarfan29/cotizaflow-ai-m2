@@ -3,16 +3,42 @@
 Laboratorio individual de Módulo 2 para registrar solicitudes, consultar catálogo y preparar borradores de cotización con datos ficticios de una empresa de demostración.
 No representa el producto multiempresa completo ni una aplicación lista para producción.
 
-## Comandos (sesión 1)
+## Comandos (sesión 2, SQLite, API y demostración)
 - Instalar: `poetry install`.
+- Inicializar la base de demostración: `poetry run python -m scripts.crear_db`.
+- Iniciar FastAPI: `poetry run uvicorn app.main:app --host 127.0.0.1 --port 8000`.
+- API local: <http://127.0.0.1:8000>. Swagger: <http://127.0.0.1:8000/docs>.
+- Iniciar Streamlit en otra terminal: `poetry run streamlit run ui/streamlit_app.py --server.address 127.0.0.1 --server.port 8501`.
+- Demo: <http://127.0.0.1:8501>. Desde la raíz del repositorio, instala las dependencias, inicializa la base de demostración, inicia FastAPI en el puerto 8000 y luego Streamlit en el 8501.
+- Streamlit consume solo FastAPI mediante HTTPX. Si la API está en otra dirección, define `COTIZAFLOW_API_URL` en la terminal de Streamlit antes de iniciarlo. Valor predeterminado: `http://127.0.0.1:8000`.
 - Pruebas: `poetry run pytest -q`.
+- Pruebas de SQLite con bases temporales: `poetry run pytest -q tests/test_db.py`.
+- Pruebas de API con bases temporales: `poetry run pytest -q tests/test_salud.py tests/test_catalogo.py tests/test_solicitudes.py tests/test_cotizaciones.py`.
 - Estilo: `poetry run ruff check .`.
 
+### Pruebas en Windows
+
+Si pytest devuelve `PermissionError [WinError 5]` en Windows al crear o limpiar sus carpetas temporales, ejecuta desde la raíz del repositorio en PowerShell:
+
+```powershell
+$pytestTemp = ".venv/pytest-tmp-$([guid]::NewGuid().ToString('N'))"
+poetry run pytest -q --basetemp="$pytestTemp"
+```
+
+Cada ejecución genera una ruta nueva y evita reutilizar directorios temporales con problemas de permisos. Git excluye `.venv/` y sus archivos temporales.
+
 ## Arquitectura
-- `app/`: API y reglas de negocio (previstas en S2).
+- `app/`: API y reglas de negocio de catálogo, solicitudes y cotizaciones.
 - `db/`: esquema SQL; `scripts/`: inicialización y herramientas reproducibles.
 - `tests/`: pruebas; `docs/adr/`: decisiones; `docs/arquitectura.md`: diagramas.
-- Las carpetas de MCP, RAG y UI se crearán en las sesiones correspondientes.
+- `ui/`: demostración Streamlit que consume los contratos HTTP de la API.
+- Las carpetas de MCP y RAG se crearán en las sesiones correspondientes.
+
+## Endpoints de la API
+- `GET /health` comprueba la disponibilidad de SQLite y de la empresa demo.
+- `GET /productos` y `GET /productos/{id}` consultan el catálogo.
+- `GET /solicitudes`, `GET /solicitudes/{id}` y `POST /solicitudes` consultan y registran solicitudes.
+- `GET /cotizaciones`, `GET /cotizaciones/{id}` y `POST /cotizaciones` consultan y crean borradores con precios del catálogo.
 
 ## Reglas
 - Usa Poetry para añadir dependencias; conserva y versiona el lock real.
