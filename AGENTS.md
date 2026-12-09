@@ -32,7 +32,23 @@ Cada ejecución genera una ruta nueva y evita reutilizar directorios temporales 
 - `db/`: esquema SQL; `scripts/`: inicialización y herramientas reproducibles.
 - `tests/`: pruebas; `docs/adr/`: decisiones; `docs/arquitectura.md`: diagramas.
 - `ui/`: demostración Streamlit que consume los contratos HTTP de la API.
-- Las carpetas de MCP y RAG se crearán en las sesiones correspondientes.
+- `mcp_servers/`: servidores MCP del proyecto. RAG se incorporará en su sesión.
+
+## Herramientas MCP
+
+Usa MCP 2.x con `MCPServer` de `mcp.server` y `Client` de `mcp`. Quedan prohibidos los imports de FastMCP 1.x, incluido `mcp.server.fastmcp`.
+
+- `listar_archivos(carpeta=".")` lista un nivel de la carpeta autorizada, ordena las entradas, añade `/` a los directorios y excluye rutas protegidas.
+- `leer_archivo(ruta)` lee archivos autorizados de texto UTF-8 de hasta 100 000 bytes.
+
+Las herramientas son de solo lectura y aceptan rutas relativas a la raíz autorizada. Rechazan rutas absolutas, traversal, enlaces, junctions, configuraciones privadas, secretos y bases locales.
+
+```powershell
+poetry run python -m scripts.probar_mcp mcp_servers/fs_server.py listar_archivos carpeta=docs/adr
+poetry run python scripts/configurar_mcp.py
+```
+
+El primer comando prueba el servidor sin agente por STDIO. El segundo regenera las entradas locales de CotizaFlow para los servidores presentes y conserva los ajustes de otros servidores.
 
 ## Endpoints de la API
 - `GET /health` comprueba la disponibilidad de SQLite y de la empresa demo.

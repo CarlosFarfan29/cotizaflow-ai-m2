@@ -4,7 +4,11 @@ Proyecto individual de Carlos Farfán · Diploma AI-First Software Architecture.
 Laboratorio independiente del entregable del Módulo 1 para centralizar solicitudes comerciales, consultar productos y preparar borradores de cotización. Emplea datos ficticios.
 
 ## Estado actual
-La base de la sesión 1 incluye la estructura, las instrucciones para agentes, el ADR aprobado y el diseño C4. La sesión 2 incorpora el esquema SQLite, su inicializador, la API REST y una demostración en Streamlit. MCP y RAG se incorporarán en las etapas previstas.
+- **Sesión 1.** Arquitectura y configuración inicial completadas, con el ADR aprobado y el diseño C4.
+- **Sesión 2.** SQLite, API REST con FastAPI, pruebas y demostración en Streamlit completados.
+- **Sesión 3.** Servidor MCP de archivos implementado y probado.
+- **Sesión 4.** MCP de base de datos pendiente.
+- **Sesión 5.** RAG para código pendiente.
 
 ## Instalación
 Requiere Python 3.12, Git y Poetry 2.x. Desde la raíz del repositorio, selecciona Python 3.12 e instala las versiones fijadas en el `poetry.lock` existente.
@@ -78,6 +82,23 @@ Usa Python 3.12 y las dependencias de `poetry install`. Ejecuta estos comandos d
 4. Abre <http://127.0.0.1:8501>. Consulta el catálogo, registra una solicitud y selecciónala en **Cotizaciones → Nuevo borrador**. Agrega dos productos activos, genera el borrador y revisa el subtotal y las líneas. Puedes volver a abrirlo en **Historial**.
 
 Streamlit llama a FastAPI mediante HTTPX y muestra los importes devueltos por la API en soles peruanos. El valor predeterminado de `COTIZAFLOW_API_URL` es `http://127.0.0.1:8000`. Para usar otra dirección, define la variable en la terminal de Streamlit antes de iniciarlo.
+
+## MCP de archivos (sesión 3)
+
+Prueba `cotizaflow-archivos` sin un agente mediante el cliente STDIO del SDK MCP 2.x.
+
+```powershell
+poetry run python -m scripts.probar_mcp mcp_servers/fs_server.py listar_archivos carpeta=docs/adr
+poetry run python -m scripts.probar_mcp mcp_servers/fs_server.py leer_archivo ruta=AGENTS.md
+```
+
+Desde la raíz del repositorio, genera o actualiza la configuración local de Claude Code, Antigravity, Gemini CLI y Codex.
+
+```powershell
+poetry run python scripts/configurar_mcp.py
+```
+
+El configurador usa el intérprete de Poetry y las rutas absolutas del repositorio. Git excluye los cuatro archivos generados. Para utilizar Codex desde VS Code, abre la raíz como proyecto de confianza y recarga la ventana para cargar `.codex/config.toml`.
 
 ## Documentación
 - [Instrucciones para agentes](AGENTS.md)

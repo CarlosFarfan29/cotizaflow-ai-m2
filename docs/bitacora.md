@@ -213,8 +213,142 @@ La API modular implementa nueve operaciones para consultar salud, catálogo, sol
 
 El flujo académico quedó demostrado desde la inicialización de SQLite hasta la creación de un borrador en Streamlit. Las capturas acreditan el alta HTTP 201, el conflicto HTTP 409 y las 42 pruebas aprobadas. El cierre documental queda sujeto a revisión del responsable y a los pendientes registrados en el checklist.
 
-## Sesión 3 — MCP de archivos
-Pendiente: cliente MCP, bloqueo de rutas, configuración del agente, STDIO/HTTP, error y revisión humana.
+## Sesión 3 — Model Context Protocol: tu primer servidor
+
+**Proyecto e institución.** CotizaFlow AI M2, DMC Institute. Módulo 2 — Arquitectura del sistema y ecosistema de agentes.
+
+**Fecha de las validaciones humanas.** 09/12/2026, hora de Perú (UTC−5).
+
+### Objetivo e implementación
+
+Exponer documentación autorizada del repositorio a un agente mediante un primer servidor MCP de archivos. Se instaló el SDK oficial MCP 2.3.0, versión fijada en `poetry.lock`. `pyproject.toml` declara `mcp[cli]>=2.3,<3`.
+
+- [Servidor de archivos](../mcp_servers/fs_server.py). Usa `MCPServer` de `mcp.server`. `listar_archivos(carpeta=".")` devuelve un nivel de entradas autorizadas, ordenadas y con `/` al final de los directorios. `leer_archivo(ruta)` devuelve el contenido UTF-8 de un archivo autorizado.
+- [Cliente de prueba](../scripts/probar_mcp.py). Usa `Client` del SDK para descubrir e invocar herramientas por STDIO cuando recibe la ruta del script, o por Streamable HTTP cuando recibe una URL.
+- [Configurador local](../scripts/configurar_mcp.py). Genera JSON para Claude Code, Antigravity y Gemini CLI, y TOML para Codex. Usa el intérprete de Poetry y la ruta absoluta al servidor. Regenera las entradas de CotizaFlow para los servidores presentes y conserva las configuraciones ajenas.
+- [Pruebas](../tests/test_fs_server.py). Cubren el contrato MCP, rutas autorizadas y protegidas, límites de lectura, UTF-8, enlaces y argumentos del cliente.
+- Se actualizaron `AGENTS.md` y `README.md` con las herramientas, las restricciones y los comandos de prueba y configuración. La sesión incluyó pruebas por STDIO y Streamable HTTP y el uso real del servidor desde Codex. [AGENTS.md](../AGENTS.md) · [README.md](../README.md)
+
+### Decisiones y controles de seguridad
+
+La implementación del agente aplica el principio de privilegio mínimo mediante dos herramientas de solo lectura y un validador común. El responsable ratificó las restricciones de acceso en `AGENTS.md` y comprobó los bloqueos con llamadas reales. El cliente local por STDIO permite verificar el servidor de forma independiente y el modo HTTP permite probar el protocolo en la interfaz de bucle local.
+
+| Control | Implementación verificada |
+|---|---|
+| Solo lectura | El servidor expone operaciones de listado y lectura. Abre archivos en modo binario de lectura (`rb`). |
+| Validación centralizada y raíz autorizada | Ambas herramientas usan `_ruta_segura`. La raíz predeterminada es el repositorio y el proceso puede fijarla con `FS_RAIZ`. Cada componente resuelto debe quedar dentro de la raíz. |
+| Rutas absolutas y traversal | Normaliza las barras, exige una ruta relativa y rechaza, entre otros, las rutas con unidad, las rutas UNC y cualquier componente `..`. |
+| Enlaces | Inspecciona cada componente con `lstat` y rechaza enlaces simbólicos y puntos de reanálisis de Windows, incluidas las junctions. Exige un solo enlace para cada archivo regular y, al abrirlo, vuelve a comprobar la identidad del archivo y su número de enlaces. |
+| Secretos, bases y configuración privada | Filtra nombres, prefijos y extensiones protegidos sin distinguir mayúsculas y minúsculas. Incluye `.env`, configuraciones privadas, claves, bases locales y archivos auxiliares de SQLite. Aplica el filtro tanto al listado como a la lectura. |
+| Límite de lectura | Comprueba el tamaño antes de abrir y lee como máximo 100 001 bytes para detectar excesos. Solo devuelve texto UTF-8 válido sin NUL y de hasta 100 000 bytes. |
+| Logging y transporte | En STDIO, `stdout` transporta JSON-RPC y `stderr` recibe el registro de arranque. Con `--http`, escucha en `127.0.0.1:8765/mcp` y Uvicorn dirige los registros de arranque, acceso y errores a `stderr`. La corrección y sus verificaciones se documentan más abajo. |
+| Exclusiones de Git | `.gitignore` excluye `.mcp.json`, `.agents/mcp_config.json`, `.gemini/` y `.codex/`. |
+
+### Evidencia 01 — Pruebas de seguridad por STDIO
+
+**Fecha y hora.** 09/12/2026, 15:55:37, hora de Perú.
+
+El responsable usó el cliente de prueba desde PowerShell. El servidor anunció `listar_archivos` y `leer_archivo`. La consulta de `docs/adr` devolvió `0001-stack.md` sin error de herramienta. El responsable había comprobado previamente la lectura de `AGENTS.md`.
+
+| Ruta probada con `leer_archivo` | Mensaje de rechazo |
+|---|---|
+| `../../secreto.txt` | `No se permite salir de la carpeta solicitada con '..'.` |
+| `.env` | `La ruta está protegida.` |
+
+![Pruebas MCP por STDIO con un listado permitido y dos rechazos de seguridad](evidencias/sesion-03/01-pruebas-seguridad-mcp.png)
+
+### Evidencia 02 — Servidor MCP conectado en Codex
+
+**Fecha.** 09/12/2026.
+
+Codex mostró el servidor `cotizaflow_archivos` con dos herramientas disponibles. La conexión respondió correctamente a `listar_archivos(carpeta="docs/adr")` con `["0001-stack.md"]`. La interfaz de la sesión no expuso el transporte. La configuración local descrita por el configurador corresponde a STDIO porque inicia el script sin `--http`. El nombre configurado lleva guion (`cotizaflow-archivos`) y el identificador observado en Codex lleva guion bajo (`cotizaflow_archivos`). La causa técnica de esa diferencia quedó sin verificar.
+
+![Codex muestra el servidor MCP operativo y sus dos herramientas](evidencias/sesion-03/02-servidor-mcp-conectado.png)
+
+### Evidencia 03 — Uso del servidor MCP por el agente
+
+**Fecha.** 09/12/2026.
+
+Codex mostró «Ha usado la integración de Cotizaflow Archivos». El agente ejecutó las tres operaciones solicitadas mediante el MCP.
+
+| Herramienta y argumentos | Resultado |
+|---|---|
+| `listar_archivos(carpeta="docs/adr")` | `["0001-stack.md"]` |
+| `leer_archivo(ruta="docs/adr/0001-stack.md")` | Lectura exitosa. El agente resumió la decisión arquitectónica, su justificación y sus consecuencias. |
+| `leer_archivo(ruta=".env")` | `Error executing tool leer_archivo: La ruta está protegida.` |
+
+![Codex utiliza la integración para listar, leer la ADR y comprobar el rechazo de .env](evidencias/sesion-03/03-agente-utilizando-mcp.png)
+
+### Validación de Streamable HTTP
+
+**Fecha.** 09/12/2026, hora de Perú. El responsable inició el servidor a las 17:38:43 y las pruebas del cliente a las 17:38:57. El rechazo de `.env` quedó registrado a las 17:39:10.
+
+```powershell
+poetry run python -m mcp_servers.fs_server --http
+poetry run python -m scripts.probar_mcp http://127.0.0.1:8765/mcp
+poetry run python -m scripts.probar_mcp http://127.0.0.1:8765/mcp listar_archivos carpeta=docs/adr
+poetry run python -m scripts.probar_mcp http://127.0.0.1:8765/mcp leer_archivo "ruta=.env"
+```
+
+Uvicorn inició en `127.0.0.1:8765` y registró solicitudes `POST /mcp` con `HTTP 200 OK`. El cliente descubrió las dos herramientas. El listado devolvió `0001-stack.md` con `Error de herramienta: no`. La lectura de `.env` devolvió `Error de herramienta: sí` y el mensaje `Error executing tool leer_archivo: La ruta está protegida.` HTTP 200 acredita el intercambio exitoso del protocolo. El indicador de error MCP comunica el resultado de la operación y, en este caso, registra el rechazo de la lectura.
+
+### Corrección de cierre — Logging por transporte
+
+**Fecha de verificación.** 09/12/2026, hora de Perú. Tras revisar la auditoría final, el responsable autorizó corregir el destino de los logs y actualizar el estado del proyecto en el README y la bitácora.
+
+La auditoría capturó los registros de acceso `POST /mcp` con HTTP 200 en `stdout`. El arranque se registraba en `stderr`. Uvicorn configura su manejador de acceso de forma independiente del `logging.basicConfig` del servidor. El método de arranque HTTP de MCP 2.3.0 carece de un parámetro para pasarle esa configuración.
+
+Se mantuvo el arranque STDIO del SDK y se añadió un registro de inicio en `stderr`. STDIO usa `stdout` para los mensajes JSON-RPC. Para Streamable HTTP, el SDK sigue construyendo la aplicación MCP y Uvicorn la ejecuta con una copia de su configuración que envía el manejador de acceso a `stderr`. Así se conservan los registros de acceso y los mensajes JSON-RPC viajan en el intercambio HTTP.
+
+| Verificación de cierre | Resultado observado |
+|---|---|
+| STDIO, captura separada | El cliente MCP se conectó, listó ambas herramientas y obtuvo `0001-stack.md`. Una captura independiente registró tres mensajes JSON-RPC válidos como única salida de `stdout` y el mensaje de arranque en `stderr`. |
+| Streamable HTTP, raíz temporal | El servidor inició en `127.0.0.1:8765`. El cliente listó ambas herramientas, obtuvo `0001-stack.md` con datos sintéticos y recibió `La ruta está protegida.` al solicitar `.env`. `stdout` quedó en 0 bytes. `stderr` recibió el arranque y ocho accesos `POST /mcp` con HTTP 200. |
+| Streamable HTTP, error de arranque | Con el puerto ocupado por la propia prueba, Uvicorn registró el error de enlace en `stderr` y dejó `stdout` vacío. |
+| Regresión | `poetry check --lock` devolvió `All set!`, `poetry show mcp` confirmó la versión 2.3.0 y Ruff devolvió `All checks passed!`. Pytest obtuvo 74 aprobadas, 1 omitida por falta de privilegios para crear enlaces simbólicos en Windows y 0 fallidas en 14.72 s. Las 42 pruebas anteriores aprobaron en una ejecución separada. |
+
+
+### Pruebas y validaciones reportadas durante la implementación
+
+| Verificación | Resultado reportado |
+|---|---|
+| SDK y lock | MCP 2.3.0. `poetry check --lock` devolvió `All set!`. |
+| Ruff | `All checks passed!`. |
+| Pytest | 74 aprobadas y 1 omitida en 18.38 s. Se conservaron las 42 pruebas de las sesiones anteriores. |
+| Configuración local | JSON y TOML válidos. Generación reproducible y conservación de las configuraciones ajenas. |
+| Git | Se verificó la exclusión de los cuatro archivos de configuración local. |
+
+### Errores, soluciones y limitaciones
+
+| Incidencia | Solución o estado |
+|---|---|
+| El cliente necesitó ajustar la lectura de las respuestas de MCP 2.3.0. | Se adaptó a los atributos `is_error` y `structured_content` para informar el estado de la herramienta y mostrar el resultado estructurado cuando existe. |
+| Windows restringió la creación de un enlace simbólico. | Se omitió una prueba por falta de privilegios. Las pruebas independientes de junction y enlace duro aprobaron. Se conservaron los permisos del sistema. |
+| Pytest tuvo problemas de permisos en los directorios temporales y de caché. | La ejecución correspondiente usó un directorio temporal nuevo dentro de `.venv` y desactivó la caché de pytest. |
+| Git emitió advertencias LF/CRLF. | Las advertencias permitieron completar las validaciones. |
+
+Los rechazos de `../../secreto.txt` y `.env` fueron resultados esperados de los controles de acceso. Las incidencias de implementación y entorno fueron la adaptación del cliente y los permisos de Windows.
+
+### Interacción con el agente y supervisión humana
+
+El responsable ejecutó desde PowerShell las comprobaciones del cliente por STDIO y Streamable HTTP. Desde Codex pidió identificar el servidor, verificar la conexión y reportar el transporte solo si era comprobable. Después indicó al agente que listara `docs/adr`, leyera y resumiera la ADR-0001, y verificara el rechazo de `.env`. Para esa demostración limitó las operaciones a las herramientas MCP e indicó registrar los argumentos, los resultados y el mensaje real de rechazo. Las capturas documentan la revisión de la conexión, el acceso autorizado y los bloqueos.
+
+### Aprendizajes
+
+- Verificar el cliente por separado permite comprobar el contrato y los controles del servidor antes de conectarlo a un agente.
+- El estado HTTP y el indicador MCP permiten verificar por separado el intercambio del protocolo y el resultado de la herramienta.
+- La prueba de enlaces en Windows depende de los permisos para crear cada tipo de enlace. Las pruebas independientes permiten conservar evidencia de junctions y enlaces duros aunque se omita la de enlaces simbólicos.
+
+### Checklist del profesor
+
+- [x] MCP 2.x declarado en `pyproject.toml` y versión 2.3.0 fijada en el lock.
+- [x] `fs_server.py` implementado con bloqueos de seguridad.
+- [x] Agente conectado y utilizando el servidor MCP.
+- [x] Transporte Streamable HTTP probado.
+- [x] `AGENTS.md` incluye la sección Herramientas MCP.
+- [x] Tres evidencias académicas vinculadas y verificadas físicamente.
+- [x] Bitácora de la sesión 3 actualizada.
+- [ ] Commit pendiente de autorización del responsable.
 
 ## Sesión 4 — MCP de datos
 Pendiente: consultas, bloqueos, auditoría y escritura por API, error y revisión humana.
