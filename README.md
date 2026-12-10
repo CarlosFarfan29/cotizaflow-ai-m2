@@ -10,7 +10,7 @@ FastAPI y Pydantic implementan los contratos HTTP de un monolito modular con SQL
 - **Sesión 2.** SQLite, API REST con FastAPI, pruebas y demostración en Streamlit completados.
 - **Sesión 3.** Servidor MCP de archivos implementado y probado.
 - **Sesión 4.** Servidor MCP de base de datos implementado y validado por STDIO y desde Codex.
-- **Sesión 5.** RAG local, búsqueda semántica e híbrida, MCP de contexto y demostración integral del endpoint de estimación. La prueba desde un clon independiente queda pendiente.
+- **Sesión 5.** RAG local, búsqueda semántica e híbrida, MCP de contexto y demostración integral del endpoint de estimación. La prueba desde un clon independiente se completó y quedó registrada en la bitácora.
 
 ## Instalación
 Requiere Python 3.12, Git y Poetry 2.x. El entorno validado en Windows usó Python 3.12.10, Poetry 2.5.2, MCP 2.3.0 y ChromaDB 1.5.9. Desde la raíz de un clon nuevo, instala las versiones fijadas en `poetry.lock` e inicializa la base de demostración.
@@ -205,7 +205,7 @@ El indexador selecciona código Python y Markdown autorizados por ubicación y p
 
 - SQLite tiene capacidad limitada de escritura concurrente. Este laboratorio usa una empresa ficticia y excluye autenticación multiempresa de producción, inventario, tributación, aprobación y emisión de PDF.
 - La relevancia RAG depende de la consulta y de la actualización del índice. En las dos preguntas iniciales, el filtro por tipo mantuvo el Acierto@3 en 0 de 2. El modo híbrido con filtro Python lo elevó a 1 de 2. El índice debe regenerarse tras cambios importantes en fuentes autorizadas.
-- La validación del procedimiento de instalación desde un clon independiente y su evidencia académica siguen pendientes.
+- La instalación se validó desde un clon independiente en la misma computadora. La prueba pudo reutilizar cachés globales.
 
 ## Documentación
 - [Instrucciones para agentes](AGENTS.md)

@@ -670,4 +670,30 @@ Las dos capturas documentan la incorporación del endpoint y la corrección auto
 
 ### Evidencia 04 — Prueba de máquina limpia
 
-**Estado.** Pendiente de ejecución desde un clon independiente del repositorio.
+**Fecha y hora de inicio.** 09/12/2026, 23:52:36, hora de Perú (UTC−5).
+
+El responsable ejecutó la prueba mediante PowerShell desde un clon independiente de GitHub y confirmó el commit `b761da59703dae4f2bc09bc7c72a58f5d0711ac6`. Al inicio, las comprobaciones de existencia de `.venv`, `.chroma`, `data` y `logs` devolvieron `False`. La prueba simuló una máquina limpia en la misma computadora mediante un entorno independiente. Las cachés globales pudieron reutilizarse.
+
+El responsable creó un entorno virtual con Python 3.12 y Poetry, validó el lock e instaló el grupo RAG mediante `poetry install --with rag`. No copió la base, el índice ni el entorno virtual del repositorio original.
+
+![Clon independiente, comprobaciones iniciales e instalación con Poetry](evidencias/sesion-05/04A-prueba-limpia-instalacion.png)
+
+| Verificación | Resultado del clon independiente |
+|---|---|
+| Base inicial con `poetry run python -m scripts.crear_db` | `commercial_requests`: 0, `products`: 3, `quotation_lines`: 0, `quotations`: 0 y `tenants`: 1. La base contiene únicamente los datos iniciales de demostración. |
+| Índice con `poetry run python rag/indexar.py` | 315 fragmentos en la colección `codigo`. |
+| Configuración con `poetry run python scripts/configurar_mcp.py` | Se validaron las entradas de `cotizaflow-archivos`, `cotizaflow-db` y `cotizaflow-contexto` en `.mcp.json`, `.agents/mcp_config.json`, `.gemini/settings.json` y `.codex/config.toml`. |
+| Ruff y pytest | Ruff devolvió `All checks passed!`. Pytest obtuvo `172 passed, 1 skipped in 25.47s` con el directorio temporal para Windows documentado en `AGENTS.md`. Hubo cero fallos. |
+| Estado al finalizar | `## main...origin/main`. PowerShell imprimió `PRUEBA DE MAQUINA LIMPIA COMPLETADA`. |
+
+![Validación del clon con SQLite inicial, índice RAG, configuración MCP, Ruff y pytest](evidencias/sesion-05/04B-prueba-limpia-validacion.png)
+
+El conteo de 315 fragmentos y los resultados de las pruebas coincidieron con los del repositorio original antes del cierre documental. En el clon se verificó la configuración de los tres servidores. Las llamadas desde Codex quedaron acreditadas en las evidencias anteriores.
+
+La indicación de prueba pendiente en el documento de arquitectura corresponde al corte anterior a esta evidencia. La ejecución del clon independiente queda acreditada en este cierre.
+
+### Conclusión del proyecto
+
+Las cinco sesiones completaron el desarrollo del laboratorio. La API publica diez operaciones HTTP sobre cinco tablas relacionadas, Streamlit permite recorrer el flujo comercial y los tres servidores MCP ofrecen siete herramientas. La demostración integral combinó fuentes verificadas mediante MCP con recuperación semántica e híbrida para implementar y validar la estimación de catálogo.
+
+El commit auditado y publicado `b761da5` sirvió de base para la validación desde el clon independiente, con 172 pruebas aprobadas, una omitida por los privilegios de Windows para crear enlaces simbólicos y cero fallidas. La evidencia respalda la reproducibilidad del procedimiento en el entorno probado. Las restricciones de lectura, el aislamiento por empresa, la auditoría y la exclusión de rutas protegidas mantienen el alcance académico. Las limitaciones observadas en la recuperación semántica quedaron documentadas.
