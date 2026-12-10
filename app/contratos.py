@@ -15,10 +15,17 @@ def entero_en_ruta(value: str) -> int:
     return int(value)
 
 
+def entero_en_cantidad(value: str) -> int:
+    if not value.isascii() or not value.isdecimal():
+        raise ValueError("La cantidad debe contener únicamente dígitos.")
+    return int(value)
+
+
 IdRuta = Annotated[int, Path(gt=0, le=MAX_SQLITE_INT), BeforeValidator(entero_en_ruta)]
 IdEntrada = Annotated[int, Field(strict=True, gt=0, le=MAX_SQLITE_INT)]
 Limite = Annotated[int, Query(ge=1, le=100)]
 Offset = Annotated[int, Query(ge=0, le=MAX_SQLITE_INT)]
+CantidadEstimacion = Annotated[int, Query(ge=1, le=10000), BeforeValidator(entero_en_cantidad)]
 
 
 class Entrada(BaseModel):
@@ -31,6 +38,13 @@ class Producto(BaseModel):
     nombre: str
     precio_unitario_centavos: int
     activo: bool
+
+
+class EstimacionProducto(BaseModel):
+    producto_id: int
+    cantidad: int
+    precio_unitario_centavos: int
+    importe_estimado_centavos: int
 
 
 class SolicitudCrear(Entrada):

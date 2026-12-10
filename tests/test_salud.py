@@ -8,7 +8,19 @@ def test_health_y_openapi(client):
     assert client.get("/health").json() == {"estado": "ok"}
     assert client.get("/docs").status_code == 200
     paths = client.get("/openapi.json").json()["paths"]
-    assert sum(len(operations) for operations in paths.values()) == 9
+    operaciones = {(metodo, ruta) for ruta, metodos in paths.items() for metodo in metodos}
+    assert operaciones == {
+        ("get", "/health"),
+        ("get", "/productos"),
+        ("get", "/productos/{id}"),
+        ("get", "/productos/{producto_id}/estimacion"),
+        ("get", "/solicitudes"),
+        ("post", "/solicitudes"),
+        ("get", "/solicitudes/{id}"),
+        ("get", "/cotizaciones"),
+        ("post", "/cotizaciones"),
+        ("get", "/cotizaciones/{id}"),
+    }
     assert {"201", "404", "409", "422", "503"} <= paths["/cotizaciones"]["post"][
         "responses"
     ].keys()

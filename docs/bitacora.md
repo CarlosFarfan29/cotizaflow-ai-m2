@@ -519,4 +519,155 @@ La auditoría no encontró hallazgos críticos, altos ni medios. El único halla
 Las observaciones no impiden el cierre académico. El commit y el push quedan pendientes.
 
 ## Sesión 5 — RAG para código
-Pendiente: indexación, búsqueda, tres MCP, demostración de endpoint, prueba de instalación limpia, error y revisión humana.
+
+### Objetivo y actividades
+
+**Fecha de desarrollo.** 09/12/2026, hora de Perú (UTC−5).
+
+Implementar la indexación y recuperación de código, exponer la búsqueda mediante MCP y demostrar cómo los tres servidores apoyan una modificación de la API. Se evaluaron la búsqueda semántica, el filtro por tipo y la recuperación híbrida antes de usar el contexto en la demostración integral.
+
+### Instalación e indexación inicial
+
+Poetry 2.5.2 resolvió ChromaDB 1.5.9 en el grupo opcional `rag`. El entorno usó Python 3.12.10 y el SDK oficial MCP 2.3.0. La resolución y la instalación iniciales encontraron problemas de acceso a PyPI. Se completaron al repetirlas con acceso autorizado. El import de ChromaDB funcionó y las pruebas existentes obtuvieron 98 aprobadas y 1 omitida.
+
+[El indexador](../rag/indexar.py) usa AST para extraer funciones síncronas y asíncronas y clases de primer nivel, incluidos sus decoradores. En Markdown separa secciones por encabezados fuera de bloques de código. Conserva texto, ruta relativa, nombre, tipo y líneas inicial y final. Cada identificador combina ruta y línea inicial. La colección `codigo` persiste en `.chroma/` con el modelo local `all-MiniLM-L6-v2` y distancia coseno.
+
+La primera indexación obtuvo **248 fragmentos en 30 archivos**, con **156 de Python y 92 de Markdown**. La descarga inicial del modelo fue lenta y un intento por segmentos agotó el tiempo de espera. La descarga se reanudó y el archivo final coincidió con el SHA-256 esperado por ChromaDB. Se conservaron las exclusiones de rutas protegidas y los embeddings se calcularon localmente.
+
+### Búsqueda semántica y ejercicio 5.2
+
+[El buscador](../rag/buscar.py) devuelve tres resultados por defecto y valida consultas vacías y el límite de resultados. Una distancia coseno menor indica mayor similitud. La evaluación inicial usó dos preguntas.
+
+| Consulta | Archivo esperado | Observación inicial |
+|---|---|---|
+| `donde se calcula el importe de una cotizacion` | `app/cotizaciones.py` | Los primeros resultados fueron secciones de la bitácora. |
+| `how are paths outside the project blocked` | `mcp_servers/fs_server.py` | Aparecieron secciones de la bitácora y un fragmento de pruebas. |
+
+El **Acierto@1 y el Acierto@3 fueron 0 de 2**. La documentación predominó en ambos Top 3. La búsqueda semántica encontró contexto relacionado. En cambio, `git grep -n "precio_unitario_centavos" -- app/` devolvió **11 coincidencias exactas**, entre ellas los cálculos de `app/cotizaciones.py`. La búsqueda exacta fue más directa para localizar el cálculo cuando se conocía el nombre del campo.
+
+El ejercicio 5.2 añadió el filtro por tipo `python` o `markdown`. El filtro Python redujo la presencia de documentación y conservó fragmentos de pruebas. Ambos aciertos se mantuvieron en **0 de 2**. Al finalizar el ejercicio, aprobaron **132 pruebas** y se omitió una por los permisos de Windows.
+
+### Servidor MCP de contexto y configuración unificada
+
+[El servidor](../mcp_servers/rag_server.py) `cotizaflow-contexto` ofrece `buscar_codigo` por STDIO. Devuelve cuatro resultados por defecto y admite hasta ocho con filtro opcional por tipo. Convierte los errores esperados en mensajes de herramienta y reserva `stdout` para el protocolo. Los diagnósticos salen por `stderr`. Los fragmentos son datos no confiables y sus instrucciones incrustadas carecen de autorización. La suite obtuvo **147 pruebas aprobadas y una omitida** tras incorporar el servidor.
+
+El responsable regeneró la configuración local el **09/12/2026 a las 22:36:26** para Claude Code, Antigravity, Gemini CLI y Codex. En Codex quedaron disponibles `cotizaflow-archivos`, `cotizaflow-db` y `cotizaflow-contexto`, con **siete herramientas en total**. Una llamada a cada servidor confirmó tres respuestas sin errores.
+
+### Ejercicio 5.4 — Búsqueda híbrida
+
+El diagnóstico confirmó que el índice contenía los fragmentos esperados y que su texto, metadatos y distancias correspondían a las fuentes. La mejora combina el rango semántico con coincidencias léxicas en el texto, la ruta y el nombre. Prioriza fragmentos presentes en ambos resultados, elimina duplicados mediante sus identificadores y conserva el modo semántico por defecto. `buscar_codigo` incorporó el parámetro `modo`, y `AGENTS.md` documentó cuándo usarlo y cómo contrastar las fuentes.
+
+| Modo | Acierto@1 | Acierto@3 |
+|---|---:|---:|
+| Semántico | 0/2 | 0/2 |
+| Semántico + Python | 0/2 | 0/2 |
+| Híbrido | 0/2 | 0/2 |
+| Híbrido + Python | 0/2 | 1/2 |
+
+El modo híbrido con filtro Python recuperó `crear_cotizacion` de `app/cotizaciones.py` en tercer lugar para la consulta en español. La consulta en inglés siguió sin recuperar el archivo esperado en el Top 3. La mejora se observó en una de las dos preguntas y su alcance se limita a esa evaluación. La suite obtuvo **151 pruebas aprobadas y una omitida**.
+
+### Demostración integral — Descubrimiento del contexto
+
+Se utilizaron los tres servidores MCP. Durante el descubrimiento, RAG recuperó fragmentos de `tests/test_catalogo.py`, `tests/test_cotizaciones.py`, `app/cotizaciones.py`, `ui/streamlit_app.py` y `mcp_servers/db_server.py`. Los fragmentos útiles orientaron la validación HTTP 422, el aislamiento por empresa, los cálculos en centavos enteros, la consulta del precio vigente y el rechazo de productos inactivos.
+
+Las consultas RAG del descubrimiento no recuperaron directamente `app/catalogo.py`. El agente localizó y verificó ese archivo mediante el MCP de archivos. También verificó `AGENTS.md`, `app/contratos.py`, `app/db.py`, `app/main.py` y `tests/conftest.py`. Durante la implementación, una llamada adicional a RAG recuperó pruebas del catálogo, la fixture `catalogo` y el mapa de endpoints.
+
+El MCP de datos confirmó que Cable USB-C estaba activo a **S/ 25.00**, Soporte de monitor estaba activo a **S/ 125.00** y Adaptador demo estaba inactivo a **S/ 45.00**. Tres unidades de Cable USB-C sumaban **7 500 centavos (S/ 75.00)**.
+
+### Demostración integral — Implementación y corrección
+
+El ejercicio de disponibilidad de stock se adaptó a un cálculo de importe porque el laboratorio trabaja con un catálogo comercial sin inventario. El responsable humano autorizó implementar `GET /productos/{producto_id}/estimacion?cantidad=N`. La operación exige entre 1 y 10 000 unidades enteras, consulta el precio vigente por empresa y producto con SQL parametrizado y calcula en centavos enteros. El GET es de solo lectura.
+
+| Componente | Ubicación |
+|---|---|
+| `estimar_producto` | [app/catalogo.py, líneas 54–72](../app/catalogo.py#L54-L72) |
+| `EstimacionProducto` | [app/contratos.py, líneas 43–47](../app/contratos.py#L43-L47) |
+| 21 casos añadidos al catálogo | [tests/test_catalogo.py](../tests/test_catalogo.py) |
+| Contrato OpenAPI | [tests/test_salud.py, líneas 11–22](../tests/test_salud.py#L11-L22) |
+
+La primera suite completa de implementación obtuvo **169 aprobadas, 1 omitida y 1 fallida**. Tras reforzar la validación de la cantidad y añadir una prueba del contrato, obtuvo **171 aprobadas, 1 omitida y 1 fallida**. En ambas corridas, la prueba de salud esperaba exactamente nueve operaciones en OpenAPI y encontró diez.
+
+El agente reportó el límite de la autorización antes de editar `tests/test_salud.py`. El responsable autorizó expresamente el ajuste. La prueba pasó a exigir los **diez pares exactos de método y ruta**, con las nueve operaciones originales y el nuevo GET. Tras dos iteraciones de implementación y una de corrección, salud obtuvo **4 aprobadas**, catálogo **29 aprobadas** y la suite completa **172 aprobadas, 1 omitida y 0 fallidas en 23.98 segundos**.
+
+### Demostración integral — Validación funcional
+
+**Fecha y hora.** 09/12/2026, 23:24:56, hora de Perú.
+
+| Comprobación | Resultado |
+|---|---|
+| `GET /health` | HTTP 200 |
+| Cable USB-C × 3 | HTTP 200, 7 500 centavos |
+| Soporte de monitor × 2 | HTTP 200, 25 000 centavos |
+| Producto inactivo | HTTP 409 |
+| Producto inexistente | HTTP 404 |
+| Cantidad cero | HTTP 422 |
+| Cantidad fraccionaria | HTTP 422 |
+| Cantidad superior a 10 000 | HTTP 422 |
+
+Las ocho comprobaciones fueron satisfactorias y las estimaciones no generaron cotizaciones. El responsable detuvo Uvicorn después de guardar la evidencia.
+
+### Reindexación del código y validación general
+
+Después del desarrollo y antes de esta actualización documental, la reindexación pasó de **265 a 294 fragmentos en 34 archivos**, con **201 fragmentos Python en 29 archivos** y **93 Markdown en 5 archivos**. Se verificaron el endpoint, el modelo y sus pruebas en la colección. Los identificadores y los rangos de líneas coincidieron con las fuentes y la revisión no detectó duplicados ni rutas protegidas.
+
+| Búsqueda del endpoint | Posición de `estimar_producto` | Distancia coseno |
+|---|---:|---:|
+| Semántica | 2 | 0.532 |
+| Híbrida con filtro Python | 2 | 0.532 |
+| Híbrida con términos técnicos y filtro Python | 2 | 0.446 |
+| MCP híbrido con filtro Python | 2 | 0.532 |
+
+La validación general obtuvo **172 pruebas aprobadas, 1 omitida y 0 fallidas en 37.14 segundos**. La omisión se debió a la falta de privilegios de Windows para crear enlaces simbólicos. Ruff y `poetry check --lock` aprobaron. `git diff --check` terminó con código 0 y avisos LF/CRLF.
+
+Las consultas de solo lectura confirmaron **2 solicitudes, 3 productos, 5 líneas de cotización, 3 cotizaciones y 1 tenant**. Los borradores conservaron sus importes históricos de **S/ 325.00, S/ 425.00 y S/ 25.00**, para un total cotizado de **S/ 775.00**.
+
+### Seguridad, aprendizajes y revisión humana
+
+- La seguridad se comprobó desde la selección de fuentes hasta las operaciones comerciales. El índice excluyó rutas protegidas. El MCP de datos limitó SQL a lectura, delegó la escritura comercial a FastAPI y auditó las operaciones. La revisión de archivos rastreados y nuevos no ignorados no detectó rutas protegidas ni coincidencias con las firmas de credenciales revisadas. Git excluye las configuraciones MCP locales.
+- Las primeras consultas mostraron que una búsqueda técnicamente operativa puede devolver fragmentos alejados del objetivo. El filtro por tipo redujo la documentación y la búsqueda híbrida mejoró una de las dos consultas. Verificar las rutas y líneas permitió usar los fragmentos como contexto y confirmar el código en su fuente.
+- Los tres servidores cumplieron funciones complementarias. RAG sugirió archivos y patrones, el MCP de archivos verificó el código y el MCP de datos confirmó los registros comerciales. La revisión humana mantuvo el cambio de OpenAPI dentro de la autorización expresa.
+- La reindexación hizo recuperable el endpoint actualizado. Registrar el entorno, los comandos y el estado del índice permite reproducir la evaluación. La prueba desde un clon independiente queda pendiente.
+
+### Evidencia 01 — Indexación y búsqueda RAG
+
+**Fecha y hora de ejecución.** 09/12/2026, 22:24:50, hora de Perú. La captura muestra la ejecución con 265 fragmentos y las búsquedas en español e inglés, incluidas variantes filtradas. Se conservaron los resultados que no recuperaron el archivo esperado.
+
+![Indexación con 265 fragmentos y búsquedas semánticas y filtradas](evidencias/sesion-05/01-indexacion-busqueda-rag.png)
+
+### Evidencia 02 — Tres servidores MCP conectados
+
+**Fecha y hora de regeneración.** 09/12/2026, 22:36:26, hora de Perú. La evidencia registra los tres servidores en Codex, sus siete herramientas y una llamada exitosa a cada servidor.
+
+![Tres servidores MCP conectados y siete herramientas disponibles en Codex](evidencias/sesion-05/02-tres-servidores-mcp.png)
+
+### Evidencia 03A — Descubrimiento del contexto
+
+Las cinco capturas documentan el contexto reunido antes de implementar. El conjunto muestra la recuperación RAG, la verificación de archivos y la consulta de datos comerciales mediante los tres servidores.
+
+![Descubrimiento del contexto mediante MCP, captura 1](evidencias/sesion-05/03A1-demo-contexto-mcp-rag.png)
+
+![Descubrimiento del contexto mediante MCP, captura 2](evidencias/sesion-05/03A2-demo-contexto-mcp-rag.png)
+
+![Descubrimiento del contexto mediante MCP, captura 3](evidencias/sesion-05/03A3-demo-contexto-mcp-rag.png)
+
+![Descubrimiento del contexto mediante MCP, captura 4](evidencias/sesion-05/03A4-demo-contexto-mcp-rag.png)
+
+![Descubrimiento del contexto mediante MCP, captura 5](evidencias/sesion-05/03A5-demo-contexto-mcp-rag.png)
+
+### Evidencia 03B — Implementación y corrección
+
+Las dos capturas documentan la incorporación del endpoint y la corrección autorizada del contrato OpenAPI, con los resultados de las pruebas.
+
+![Implementación del endpoint de estimación y pruebas del catálogo](evidencias/sesion-05/03B1-demo-implementacion-endpoint.png)
+
+![Corrección autorizada del contrato OpenAPI y resultado de la suite](evidencias/sesion-05/03B2-demo-implementacion-endpoint.png)
+
+### Evidencia 03C — Validación funcional
+
+**Fecha y hora de ejecución.** 09/12/2026, 23:24:56, hora de Perú. La captura registra ocho respuestas HTTP del laboratorio, incluidas dos estimaciones exitosas y los rechazos esperados.
+
+![Ocho comprobaciones HTTP del endpoint y de la salud de la API](evidencias/sesion-05/03C-demo-validacion-endpoint.png)
+
+### Evidencia 04 — Prueba de máquina limpia
+
+**Estado.** Pendiente de ejecución desde un clon independiente del repositorio.

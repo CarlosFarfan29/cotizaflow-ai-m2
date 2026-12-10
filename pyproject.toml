@@ -11,3 +11,9 @@ package-mode = false
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.3"
 ruff = "^0.11"
+
+[tool.poetry.group.rag]
+optional = true
+
+[tool.poetry.group.rag.dependencies]
+chromadb = "^1.5.9"
